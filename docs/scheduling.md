@@ -330,8 +330,9 @@ so a period that has closed in Tokyo is rolled up for Tokyo's boards while New
 York's, still open, is left until it closes there.
 
 The extra runs are cheap: the job is an idempotent upsert over a bounded window (see
-below), and most runs find nothing new. It is also safe if a run is skipped or
-doubled.
+below), and most runs find nothing new. Snapshots that already match are not
+rewritten, so on a settled database an hourly run costs reads, not writes. It is
+also safe if a run is skipped or doubled.
 
 `SetTimezone` still matters if you set `KAMISHIBAI_ROLLUP_CRON` to something in local
 terms (say `10 0 * * *`). Without it the schedule would follow the container's
@@ -350,6 +351,20 @@ hole in the history.
 This is safe because snapshots are idempotent: the unique index on
 `(board, cadence, period_key)` means re-running updates in place rather than
 duplicating. `TestRunBackfillsAfterDowntime` covers exactly this.
+
+Re-checking is not re-writing. `Persist` compares the freshly computed snapshot
+with the stored row (team, board, cadence, period key and boundaries, every count
+and the completion rate) and saves only if something differs. Each snapshot
+therefore ends up as one of three outcomes, which `Report` counts as `Created`,
+`Updated` and `Unchanged`; the job's log line and rollup command print all three. An
+unchanged row is not saved, so its `closed_at` and `updated` stay as they were.
+That keeps the hourly job from issuing up to boards x cadences x lookback writes
+an hour to change nothing.
+
+A genuine difference still heals: a team zone change that moves a period's
+boundaries, or a corrected count, rewrites the row and moves `closed_at`. So
+`closed_at` records when the snapshot's contents were last set, not when the job
+last looked at it.
 
 ### Empty snapshots are skipped
 

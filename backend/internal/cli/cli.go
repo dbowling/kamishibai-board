@@ -64,8 +64,8 @@ func NewSeedCommand(app core.App, cfg config.Config) *cobra.Command {
 					result.Occurrences, history)
 			}
 			if result.Rollups.Created > 0 || result.Rollups.Updated > 0 {
-				fmt.Fprintf(out, "Reporting snapshots: %d created, %d updated.\n",
-					result.Rollups.Created, result.Rollups.Updated)
+				fmt.Fprintf(out, "Reporting snapshots: %d created, %d updated, %d unchanged.\n",
+					result.Rollups.Created, result.Rollups.Updated, result.Rollups.Unchanged)
 			}
 			fmt.Fprintf(out, "\nSign in as admin@example.test or dana@example.test with the password %q.\n", password)
 
@@ -112,9 +112,9 @@ func NewRollupCommand(app core.App, cfg config.Config) *cobra.Command {
 			}
 
 			fmt.Fprintf(cmd.OutOrStdout(),
-				"Scanned %d board(s) over %d period(s): %d created, %d updated, %d skipped.\n",
+				"Scanned %d board(s) over %d period(s): %d created, %d updated, %d unchanged, %d skipped.\n",
 				report.BoardsScanned, report.PeriodsChecked,
-				report.Created, report.Updated, report.Skipped)
+				report.Created, report.Updated, report.Unchanged, report.Skipped)
 
 			return nil
 		},

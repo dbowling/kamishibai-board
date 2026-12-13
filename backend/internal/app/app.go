@@ -79,6 +79,7 @@ func registerCron(app core.App, cfg config.Config) {
 				slog.Int("periodsChecked", report.PeriodsChecked),
 				slog.Int("created", report.Created),
 				slog.Int("updated", report.Updated),
+				slog.Int("unchanged", report.Unchanged),
 				slog.Int("skipped", report.Skipped))
 		})
 

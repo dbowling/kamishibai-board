@@ -60,6 +60,7 @@ type Report struct {
 	PeriodsChecked int
 	Created        int
 	Updated        int
+	Unchanged      int
 	Skipped        int
 }
 
@@ -170,38 +171,64 @@ func (s *Service) Compute(app core.App, board *core.Record, cadence domain.Caden
 	return snap, nil
 }
 
+// PersistResult says what Persist did with a snapshot.
+type PersistResult int
+
+const (
+	// PersistCreated means no row existed and one was inserted.
+	PersistCreated PersistResult = iota
+	// PersistUpdated means a row existed but differed, so it was rewritten.
+	PersistUpdated
+	// PersistUnchanged means a row existed and already held exactly this
+	// snapshot, so nothing was written.
+	PersistUnchanged
+)
+
 // Persist writes a snapshot, updating any existing row for the same board,
-// cadence and period. It reports whether a new row was created.
+// cadence and period, and reports which of created, updated or unchanged
+// happened.
 //
 // Idempotent by design: the unique index on (board, cadence, period_key) means
 // re-running over the same window converges rather than duplicating.
-func (s *Service) Persist(app core.App, snap Snapshot) (created bool, err error) {
+//
+// A row that already matches is left alone, closed_at included. Run revisits the
+// whole lookback window every hour and almost every snapshot in it is already
+// right, so rewriting them would cost boards x cadences x lookback writes an hour
+// to change nothing, and would make closed_at mean "last recomputed" instead of
+// "when these numbers were last set". A genuine difference, such as a team zone
+// change moving a period's boundaries or a recount correcting a total, still
+// saves and moves closed_at.
+func (s *Service) Persist(app core.App, snap Snapshot) (PersistResult, error) {
 	existing, err := s.Find(app, snap.BoardID, snap.Cadence, snap.Period.Key)
 	if err != nil {
-		return false, err
-	}
-
-	record := existing
-	if record == nil {
-		collection, err := app.FindCollectionByNameOrId(schema.Rollups)
-		if err != nil {
-			return false, fmt.Errorf("load rollups collection: %w", err)
-		}
-		record = core.NewRecord(collection)
-		created = true
+		return PersistUnchanged, err
 	}
 
 	start, err := types.ParseDateTime(snap.Period.Start)
 	if err != nil {
-		return false, fmt.Errorf("convert period start: %w", err)
+		return PersistUnchanged, fmt.Errorf("convert period start: %w", err)
 	}
 	end, err := types.ParseDateTime(snap.Period.End)
 	if err != nil {
-		return false, fmt.Errorf("convert period end: %w", err)
+		return PersistUnchanged, fmt.Errorf("convert period end: %w", err)
 	}
+
+	result := PersistUpdated
+	record := existing
+	if record == nil {
+		collection, err := app.FindCollectionByNameOrId(schema.Rollups)
+		if err != nil {
+			return PersistUnchanged, fmt.Errorf("load rollups collection: %w", err)
+		}
+		record = core.NewRecord(collection)
+		result = PersistCreated
+	} else if matches(record, snap, start, end) {
+		return PersistUnchanged, nil
+	}
+
 	closedAt, err := types.ParseDateTime(s.now())
 	if err != nil {
-		return false, fmt.Errorf("convert closed_at: %w", err)
+		return PersistUnchanged, fmt.Errorf("convert closed_at: %w", err)
 	}
 
 	record.Set(schema.FieldTeam, snap.TeamID)
@@ -218,9 +245,31 @@ func (s *Service) Persist(app core.App, snap Snapshot) (created bool, err error)
 	record.Set(schema.FieldClosedAt, closedAt)
 
 	if err := app.Save(record); err != nil {
-		return false, fmt.Errorf("save rollup: %w", err)
+		return PersistUnchanged, fmt.Errorf("save rollup: %w", err)
 	}
-	return created, nil
+	return result, nil
+}
+
+// matches reports whether a stored row already holds every value Persist would
+// write, other than closed_at.
+//
+// Datetimes are compared as instants, not strings, so a differently formatted
+// but identical timestamp does not count as a change. completion_rate is
+// compared exactly: it is always Done/TotalCards computed from the same two
+// integers, so an identical snapshot yields the identical float, and anything
+// else is a real difference worth rewriting.
+func matches(record *core.Record, snap Snapshot, start, end types.DateTime) bool {
+	return record.GetString(schema.FieldTeam) == snap.TeamID &&
+		record.GetString(schema.FieldBoard) == snap.BoardID &&
+		record.GetString(schema.FieldCadence) == string(snap.Cadence) &&
+		record.GetString(schema.FieldPeriodKey) == snap.Period.Key &&
+		record.GetDateTime(schema.FieldPeriodStart).Time().Equal(start.Time()) &&
+		record.GetDateTime(schema.FieldPeriodEnd).Time().Equal(end.Time()) &&
+		record.GetInt(schema.FieldTotalCards) == snap.TotalCards &&
+		record.GetInt(schema.FieldDoneCount) == snap.Done &&
+		record.GetInt(schema.FieldInProgressCount) == snap.InProgress &&
+		record.GetInt(schema.FieldNotStartedCount) == snap.NotStarted &&
+		record.GetFloat(schema.FieldCompletionRate) == snap.CompletionRate
 }
 
 // Find returns the stored snapshot for a board, cadence and period, or nil.
@@ -246,7 +295,8 @@ func (s *Service) Find(app core.App, boardID string, cadence domain.Cadence, per
 // the period that closed a minute ago": if the process was down over a weekend,
 // or a period closed while a deploy was rolling, walking back fills the hole
 // instead of leaving a permanent gap in the history. Snapshots are idempotent so
-// the repeated work is harmless.
+// the repeated work is harmless, and Persist skips rows that already match, so on
+// a settled database the hourly run is reads only.
 //
 // Each board is walked in its team's calendar, so a period that has closed in
 // Tokyo is rolled up for Tokyo's boards while New York's, still open, is left
@@ -310,14 +360,17 @@ func (s *Service) Run(app core.App, lookback int) (Report, error) {
 					continue
 				}
 
-				created, err := s.Persist(app, snap)
+				result, err := s.Persist(app, snap)
 				if err != nil {
 					return report, fmt.Errorf("board %q, period %s: %w", board.Id, period, err)
 				}
-				if created {
+				switch result {
+				case PersistCreated:
 					report.Created++
-				} else {
+				case PersistUpdated:
 					report.Updated++
+				case PersistUnchanged:
+					report.Unchanged++
 				}
 			}
 		}
