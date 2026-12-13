@@ -303,12 +303,12 @@ func TestPersistStoresEveryCount(t *testing.T) {
 		t.Fatalf("Compute: %v", err)
 	}
 
-	created, err := svc.Persist(f.app, snap)
+	result, err := svc.Persist(f.app, snap)
 	if err != nil {
 		t.Fatalf("Persist: %v", err)
 	}
-	if !created {
-		t.Error("first Persist should report a created row")
+	if result != rollup.PersistCreated {
+		t.Errorf("first Persist = %v, want PersistCreated", result)
 	}
 
 	stored, err := svc.Find(f.app, f.board.Id, domain.Daily, period.Key)
@@ -362,15 +362,111 @@ func TestPersistIsIdempotent(t *testing.T) {
 	if _, err := svc.Persist(f.app, snap); err != nil {
 		t.Fatalf("first Persist: %v", err)
 	}
-	created, err := svc.Persist(f.app, snap)
+	result, err := svc.Persist(f.app, snap)
 	if err != nil {
 		t.Fatalf("second Persist: %v", err)
 	}
-	if created {
-		t.Error("second Persist should update in place, not create")
+	if result != rollup.PersistUnchanged {
+		t.Errorf("second Persist = %v, want PersistUnchanged", result)
 	}
 	if n := testutil.CountRecords(t, f.app, schema.Rollups); n != 1 {
 		t.Errorf("rollups holds %d rows, want 1", n)
+	}
+}
+
+// The hourly job revisits every snapshot in its lookback window, so a run over
+// settled data must not rewrite anything. closed_at and updated are the evidence:
+// the clock is advanced between runs, so a save would visibly change both.
+func TestRunLeavesUnchangedSnapshotsUntouched(t *testing.T) {
+	f := newFixture(t)
+	card := f.card(t, f.board, "Daily check", domain.Daily)
+	for _, day := range []int{1, 2} {
+		ts := f.date(2026, time.September, day, 10)
+		if _, err := f.occurrenceSvc(ts).Complete(f.app, card.Id, f.member, ""); err != nil {
+			t.Fatalf("Complete on the %dth: %v", day, err)
+		}
+	}
+
+	first := f.date(2026, time.September, 3, 14)
+	if _, err := f.rollupSvc(first).Run(f.app, 5); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	before, err := f.rollupSvc(first).Find(f.app, f.board.Id, domain.Daily, "2026-09-01")
+	if err != nil || before == nil {
+		t.Fatalf("Find after first Run: %v (record %v)", err, before)
+	}
+
+	second := first.Add(time.Hour)
+	report, err := f.rollupSvc(second).Run(f.app, 5)
+	if err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	if report.Created != 0 || report.Updated != 0 {
+		t.Errorf("second Run created %d and updated %d, want both 0", report.Created, report.Updated)
+	}
+	if report.Unchanged == 0 {
+		t.Error("second Run should report the existing snapshots as unchanged")
+	}
+
+	after, err := f.rollupSvc(second).Find(f.app, f.board.Id, domain.Daily, "2026-09-01")
+	if err != nil || after == nil {
+		t.Fatalf("Find after second Run: %v (record %v)", err, after)
+	}
+	if !after.GetDateTime(schema.FieldClosedAt).Time().Equal(before.GetDateTime(schema.FieldClosedAt).Time()) {
+		t.Errorf("closed_at moved from %v to %v for an unchanged snapshot",
+			before.GetDateTime(schema.FieldClosedAt), after.GetDateTime(schema.FieldClosedAt))
+	}
+	if after.GetString("updated") != before.GetString("updated") {
+		t.Errorf("updated moved from %v to %v: the row was rewritten",
+			before.GetString("updated"), after.GetString("updated"))
+	}
+}
+
+// A stored snapshot that disagrees with the data on disk is the case self-healing
+// exists for, and it must still be rewritten, with closed_at recording when.
+func TestRunCorrectsStaleSnapshot(t *testing.T) {
+	f := newFixture(t)
+	card := f.card(t, f.board, "Daily check", domain.Daily)
+	ts := f.date(2026, time.September, 1, 10)
+	if _, err := f.occurrenceSvc(ts).Complete(f.app, card.Id, f.member, ""); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+
+	first := f.date(2026, time.September, 3, 14)
+	if _, err := f.rollupSvc(first).Run(f.app, 5); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	stored, err := f.rollupSvc(first).Find(f.app, f.board.Id, domain.Daily, "2026-09-01")
+	if err != nil || stored == nil {
+		t.Fatalf("Find: %v (record %v)", err, stored)
+	}
+	wantDone := stored.GetInt(schema.FieldDoneCount)
+	firstClosedAt := stored.GetDateTime(schema.FieldClosedAt).Time()
+
+	// Corrupt the stored count behind the service's back.
+	stored.Set(schema.FieldDoneCount, wantDone+7)
+	if err := f.app.Save(stored); err != nil {
+		t.Fatalf("corrupt snapshot: %v", err)
+	}
+
+	second := first.Add(time.Hour)
+	report, err := f.rollupSvc(second).Run(f.app, 5)
+	if err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	if report.Updated < 1 {
+		t.Errorf("second Run updated %d snapshots, want at least 1", report.Updated)
+	}
+
+	fixed, err := f.rollupSvc(second).Find(f.app, f.board.Id, domain.Daily, "2026-09-01")
+	if err != nil || fixed == nil {
+		t.Fatalf("Find after correction: %v (record %v)", err, fixed)
+	}
+	if got := fixed.GetInt(schema.FieldDoneCount); got != wantDone {
+		t.Errorf("done_count = %d, want it corrected to %d", got, wantDone)
+	}
+	if !fixed.GetDateTime(schema.FieldClosedAt).Time().After(firstClosedAt) {
+		t.Error("closed_at should move when a snapshot's contents are rewritten")
 	}
 }
 
