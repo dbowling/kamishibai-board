@@ -11,13 +11,23 @@ Playwright expects, so `npm run test:storybook` fails with
 `browserType.launch: Executable doesn't exist at /opt/pw-browsers/...`.
 
 Do not run `playwright install`. Instead point `CHROME_PATH` (read by
-`frontend/vitest.config.ts`) at the installed Chromium:
+`frontend/vitest.config.ts`) at the installed Chromium. Don't hard-code a
+versioned path such as `chromium-<build>/chrome-linux*/chrome`: the build number
+and directory layout change between container images. Use what the container
+itself provides:
+
+- `CHROME_PATH` is often already exported, pointing at `/usr/bin/google-chrome`,
+  a small wrapper that runs the installed Chromium (adding `--no-sandbox` as
+  root). When it is set, `npm run test:storybook` works with no override.
+- `PLAYWRIGHT_BROWSERS_PATH` (normally `/opt/pw-browsers`) is always set, and
+  `$PLAYWRIGHT_BROWSERS_PATH/chromium` is an unversioned symlink to the current
+  build's executable.
+
+This covers both cases:
 
 ```sh
 cd frontend
-CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npm run test:storybook
+CHROME_PATH="${CHROME_PATH:-${PLAYWRIGHT_BROWSERS_PATH:-/opt/pw-browsers}/chromium}" npm run test:storybook
 ```
 
-If that path is missing, `ls /opt/pw-browsers` to find the current
-`chromium-<build>` directory. Unit tests (`npm test`) and `npm run lint` need no
-browser.
+Unit tests (`npm test`) and `npm run lint` need no browser.
