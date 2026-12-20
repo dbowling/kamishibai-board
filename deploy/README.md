@@ -76,14 +76,14 @@ Everything is in `config.yaml` as a ConfigMap.
 
 | Key              | Meaning                                                        |
 | ---------------- | -------------------------------------------------------------- |
-| `timezone`       | The single timezone every period boundary is evaluated in       |
-| `rollupCron`     | When the reporting snapshot job runs, in that timezone          |
+| `timezone`       | The instance default timezone; teams without their own use it   |
+| `rollupCron`     | When the reporting snapshot job runs (hourly by default)        |
 | `rollupLookback` | How many closed periods it re-checks, so downtime self-heals    |
 
-Changing `timezone` after data exists does not rewrite history. Past occurrences
-keep the period keys they were filed under and rollups keep the boundaries they
-were computed with, so a change shifts only future boundaries. That is the honest
-behaviour, but it does mean a mid-year change leaves a visible seam in reports.
+Teams can set their own timezone in the app; the job runs hourly so each is covered.
+Changing `timezone` after data exists moves future boundaries. Past occurrences
+keep the period keys they were filed under, but some historical data may also be
+affected, such as recent rollups and the activity heatmap.
 
 ## Security notes
 
