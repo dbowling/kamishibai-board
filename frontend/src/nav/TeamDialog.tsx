@@ -31,7 +31,7 @@ export function TeamDialog({
 
   const editing = Boolean(team);
   // Only an edit that actually changes the zone needs the warning: a new team has
-  // no history to leave a seam in.
+  // no history to affect.
   const zoneChanged = team !== undefined && timezone !== (team.timezone ?? '');
 
   async function save() {
@@ -106,9 +106,9 @@ export function TeamDialog({
 
       {zoneChanged && (
         <p className="field__warning" role="status">
-          Changing the time zone moves when this team&rsquo;s periods roll over from now on. Past
-          records and reports keep the boundaries they were recorded with, so reports will show a
-          seam where the zone changed.
+          Changing the time zone moves when this team&rsquo;s periods roll over from now on.
+          Some historical data may also be affected, such as recent reports and the activity
+          heatmap.
         </p>
       )}
 

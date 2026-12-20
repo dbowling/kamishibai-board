@@ -101,11 +101,10 @@ dialog); a team with none inherits `KAMISHIBAI_TIMEZONE`, so upgrading changes
 nothing for existing teams. Each user can also pick a display-only timezone, which
 never affects period boundaries. See [Scheduling and time](scheduling.md#timezone).
 
-**Changing a timezone after data exists does not rewrite history**, whether it is
-`KAMISHIBAI_TIMEZONE` or one team's. Existing occurrences keep the period keys they
-were filed under, and rollups keep the boundaries they were computed with. Only
-future boundaries move, which means a mid-year change leaves a visible seam in that
-team's reports. Decide this before you start recording work if you can.
+**Changing a timezone after data exists** (whether `KAMISHIBAI_TIMEZONE` or one
+team's) moves future boundaries. Existing occurrences keep the period keys they were
+filed under, but some historical data may also be affected, such as recent rollups
+and the activity heatmap. Decide this before you start recording work if you can.
 
 **Leave the rollup schedule hourly** unless every team shares the default zone. A
 once-a-day schedule would roll a team's periods up long after its own midnight.

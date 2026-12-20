@@ -116,7 +116,7 @@ export const MoveAcrossZonesWarns: Story = {
     // Platform inherits the instance default and Support runs on Tokyo time.
     await expect(await canvas.findByRole('alertdialog', { name: /Move Platform triage to Support/ })).toBeInTheDocument();
     await expect(await canvas.findByText(/different time zones/)).toHaveTextContent(/Asia\/Tokyo/);
-    await expect(canvas.getByText(/reports will show a seam/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Some historical data may also be affected/)).toBeInTheDocument();
   },
 };
 

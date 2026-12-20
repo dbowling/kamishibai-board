@@ -482,8 +482,8 @@ export function SidebarEditor({ teams, archived, onChanged }: SidebarEditorProps
             <p className="field__warning">
               The two teams use different time zones ({teamZone(dialog.move.fromTeamId)} and{' '}
               {teamZone(dialog.move.toTeamId)}). From the move on, this board&rsquo;s periods roll
-              over in {teamZone(dialog.move.toTeamId)}. Past records and reports keep the
-              boundaries they were recorded with, so reports will show a seam where it moved.
+              over in {teamZone(dialog.move.toTeamId)}. Some historical data may also be
+              affected, such as recent reports and the activity heatmap.
             </p>
           )}
         </ConfirmDialog>

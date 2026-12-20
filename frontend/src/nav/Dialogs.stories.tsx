@@ -37,9 +37,9 @@ export const NewTeam: Story = {
 export const EditTeamZoneWarning: Story = {
   render: () => <TeamDialog team={platform} defaultTimezone="America/New_York" onClose={fn()} onSaved={fn()} />,
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.queryByText(/seam/)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(/historical data/)).not.toBeInTheDocument();
     await userEvent.selectOptions(await canvas.findByLabelText(/^Time zone/), 'Asia/Tokyo');
-    await expect(await canvas.findByRole('status')).toHaveTextContent(/reports will show a seam/);
+    await expect(await canvas.findByRole('status')).toHaveTextContent(/Some historical data may also be affected/);
   },
 };
 

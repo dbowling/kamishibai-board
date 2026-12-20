@@ -158,15 +158,15 @@ unknown names, the empty string (which `LoadLocation` would treat as UTC) and
 
 ### Changing a team's zone, or moving a board
 
-Only admins change a team's zone. Doing so does not rewrite history: existing
-occurrences keep the period keys they were filed under, and rollups keep the
-boundaries they were computed with. Only future boundaries move. That is the honest
-behaviour, but it does mean a change leaves a visible **seam** in that team's
-reports, and the team dialog says so before saving.
+Only admins change a team's zone. Existing occurrences keep the period keys they
+were filed under, and future boundaries move to the new zone. Some historical data
+derived from time may also be recomputed in the new zone (for example recent
+rollups and the activity heatmap), so reports around the change may look different.
+The team dialog warns about this before saving.
 
 Moving a board to a team in a different zone has the same effect for that board,
 and the move confirmation carries the same warning. Moves between teams in the same
-zone are seamless.
+zone change nothing.
 
 Changing `KAMISHIBAI_TIMEZONE` behaves the same way for every team that inherits it.
 

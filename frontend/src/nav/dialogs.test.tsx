@@ -113,13 +113,13 @@ describe('TeamDialog', () => {
     expect(screen.getByRole('option', { name: 'Instance default (America/New_York)' })).toBeInTheDocument();
   });
 
-  it('creates a team with the chosen time zone and no seam warning', async () => {
+  it('creates a team with the chosen time zone and no historical-data warning', async () => {
     render(<TeamDialog nextSortOrder={4} onClose={vi.fn()} onSaved={vi.fn()} />);
 
     await userEvent.type(screen.getByLabelText('Name'), 'Tokyo ops');
     await userEvent.selectOptions(screen.getByLabelText(/^Time zone/), 'Asia/Tokyo');
-    // A new team has no history, so there is nothing to leave a seam in.
-    expect(screen.queryByText(/seam/)).not.toBeInTheDocument();
+    // A new team has no history, so there is nothing historical to affect.
+    expect(screen.queryByText(/historical data/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     await waitFor(() =>
@@ -127,20 +127,20 @@ describe('TeamDialog', () => {
     );
   });
 
-  it('warns about a seam only once an existing team zone is changed', async () => {
+  it('warns about historical data only once an existing team zone is changed', async () => {
     render(<TeamDialog team={team} onClose={vi.fn()} onSaved={vi.fn()} />);
 
-    expect(screen.queryByText(/seam/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/historical data/)).not.toBeInTheDocument();
 
     const select = screen.getByLabelText(/^Time zone/);
     await userEvent.selectOptions(select, 'Europe/London');
     expect(screen.getByRole('status')).toHaveTextContent(
-      /moves when this team.s periods roll over.*reports will show a seam/s,
+      /moves when this team.s periods roll over.*Some historical data may also be affected, such as recent reports and the activity heatmap/s,
     );
 
     // Putting it back removes the warning: nothing is changing after all.
     await userEvent.selectOptions(select, '');
-    expect(screen.queryByText(/seam/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/historical data/)).not.toBeInTheDocument();
 
     await userEvent.selectOptions(select, 'Europe/London');
     await userEvent.click(screen.getByRole('button', { name: 'Save team' }));

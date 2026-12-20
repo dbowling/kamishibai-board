@@ -10,9 +10,9 @@ data:
   # midnight in its team's zone, and a weekly card on Monday there, for everyone
   # on the board regardless of where they are.
   #
-  # Changing this after data exists does not rewrite history: past occurrences
-  # keep the period keys they were filed under, and rollups keep the boundaries
-  # they were computed with.
+  # Changing this after data exists moves future boundaries. Past occurrences
+  # keep the period keys they were filed under, but some historical data may
+  # also be affected, such as recent rollups and the activity heatmap.
   timezone: America/New_York
 
   # When the reporting rollup job runs, interpreted in the timezone above. Every
