@@ -30,25 +30,30 @@ to make routine checks visible at a glance.
 
 ## Features
 
+- **Teams and boards.** The app supports multiple teams, each with its own list
+  of boards. People can belong to several teams, and a team's boards are only
+  visible to its members. Admins manage teams, boards and ordering.
 - **Five cadences.** Daily, weekly, monthly, quarterly and annual cards, each
   resetting on its own boundary.
-- **One shared board.** When a teammate marks a card done, it changes on your
-  screen within a second. No reload.
+- **Realtime.** When a teammate starts or finishes a card, it changes on your
+  screen within a second, with no reload. Two people won't accidentally start the
+  same work twice.
 - **Clear attribution.** Each card records who started it and who finished it.
   The server stamps this from the signed-in user, so it can't be filled in by
   someone else.
-- **Cards carry the work.** Rich-text instructions, quick links, a checklist and a
-  notes field, so whoever picks it up doesn't have to go hunting through a wiki.
+- **Cards provide the context to get started.** Rich-text instructions, quick
+  links, a checklist and a notes field, so whoever picks one up doesn't have to
+  go hunting through a wiki.
 - **Reporting.** Completion rates per period and per task, plus a calendar heatmap
   of completions. Closed periods are frozen, so old numbers don't move.
-- **Teams and boards.** People can belong to several teams. Each team's boards are
-  only visible to its members. Admins manage teams, boards and ordering.
 - **Anyone on a team can add a card.** A board only an admin can edit stops
   matching what the team really does.
 - **Nothing is deleted.** Teams, boards and cards are archived, and an admin can
   restore them. History and reporting survive.
 - **Small to run.** One Go binary and a SQLite file. There's a Dockerfile and
   Kubernetes manifests, and no separate job runner to keep alive.
+
+![A single card, showing its cadence, status, period and who did the work](docs/images/card-summary.png)
 
 ![A card with its instructions, links, checklist and notes](docs/images/card.png)
 
