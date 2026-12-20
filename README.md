@@ -1,12 +1,60 @@
 # Kamishibai Triage Board
 
-A shared board for recurring triage work. Cards represent tasks that repeat on a
-daily, weekly, monthly, quarterly or annual rhythm. They reset when their period
-rolls over, they record who picked each one up and who finished it, and they carry
-the instructions needed to actually do the work.
+A shared board for the work your team has to do again and again.
+
+Every team has recurring checks: did last night's backups finish, did anyone look
+at the overnight alerts, is a certificate about to expire. The work is usually
+simple. The trouble is that it's easy to skip, easy to skip quietly, and hard to
+prove afterwards that it happened.
+
+This puts each of those checks on a card. The card resets when its day, week,
+month, quarter or year rolls over. Whoever picks it up is recorded, and so is
+whoever finishes it. Anyone on the team can look at the board and see what's done
+and what isn't.
+
+![The board for a team's daily and weekly checks](docs/images/board.png)
 
 Named after 紙芝居 (*kamishibai*), the paper-theatre boards used on factory floors
 to make routine checks visible at a glance.
+
+## What you'd use it for
+
+- **Daily operations checks.** Backups, overnight alerts, certificate expiry,
+  failed pipelines.
+- **Security and compliance routines.** Quarterly access reviews, annual
+  disaster recovery drills, anything an auditor will ask you to prove.
+- **On-call and support handoffs.** A shared list of what has been looked at
+  today, so the next person doesn't have to ask.
+- **Any ritual a team keeps forgetting.** If it repeats on a schedule and
+  someone should be able to show it happened, it fits.
+
+## Features
+
+- **Five cadences.** Daily, weekly, monthly, quarterly and annual cards, each
+  resetting on its own boundary.
+- **One shared board.** When a teammate marks a card done, it changes on your
+  screen within a second. No reload.
+- **Clear attribution.** Each card records who started it and who finished it.
+  The server stamps this from the signed-in user, so it can't be filled in by
+  someone else.
+- **Cards carry the work.** Rich-text instructions, quick links, a checklist and a
+  notes field, so whoever picks it up doesn't have to go hunting through a wiki.
+- **Reporting.** Completion rates per period and per task, plus a calendar heatmap
+  of completions. Closed periods are frozen, so old numbers don't move.
+- **Teams and boards.** People can belong to several teams. Each team's boards are
+  only visible to its members. Admins manage teams, boards and ordering.
+- **Anyone on a team can add a card.** A board only an admin can edit stops
+  matching what the team really does.
+- **Nothing is deleted.** Teams, boards and cards are archived, and an admin can
+  restore them. History and reporting survive.
+- **Small to run.** One Go binary and a SQLite file. There's a Dockerfile and
+  Kubernetes manifests, and no separate job runner to keep alive.
+
+![A card with its instructions, links, checklist and notes](docs/images/card.png)
+
+![Reporting: completions heatmap, per-period results and per-task rates](docs/images/reporting.png)
+
+## Try it
 
 ```
 mise install       # install the pinned Go and Node toolchains
@@ -17,7 +65,8 @@ mise run frontend:storybook  # components in isolation, on :6006
 ```
 
 Then sign in at http://localhost:5173 as `admin@example.test` or
-`dana@example.test` with the password `kamishibai-dev-1234`.
+`dana@example.test` with the password `kamishibai-dev-1234`. The demo data
+includes a few weeks of history, so the reporting screens have something to show.
 
 ## Documentation
 
